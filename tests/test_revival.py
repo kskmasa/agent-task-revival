@@ -74,7 +74,8 @@ def test_stale_and_missing_checkpoints(setup):
         authorize(request, target, store)
     with pytest.raises(Refusal, match="^checkpoint-missing$"):
         authorize(replace(request, task="other"), target, store)
-    (store.directory / "demo.json").write_text("broken")
+    (path,) = store.directory.glob("*.json")
+    path.write_text("broken")
     with pytest.raises(Refusal, match="^checkpoint-unreadable$"):
         authorize(request, target, store)
 
@@ -90,6 +91,18 @@ def test_custom_checkpoint_store(setup):
             pytest.fail("validation must not advance a checkpoint")
 
     assert authorize(request, target, Memory())[1] == "plan"
+
+
+def test_checkpoint_filenames_are_case_insensitively_distinct(tmp_path):
+    store = JsonCheckpointStore(tmp_path)
+    lower = Checkpoint("demo", "c1", "plan")
+    upper = Checkpoint("Demo", "c2", "test")
+    store.save(lower)
+    store.save(upper)
+    filenames = [p.name.casefold() for p in tmp_path.iterdir()]
+    assert len(set(filenames)) == 2
+    assert store.load("demo") == lower
+    assert store.load("Demo") == upper
 
 
 @pytest.mark.parametrize(("field", "bad_value", "reason"), [

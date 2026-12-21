@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -30,7 +31,8 @@ class JsonCheckpointStore:
     def _path(self, task: str) -> Path:
         if not _ID.fullmatch(task):
             raise Refusal("invalid-task")
-        return self.directory / f"{task}.json"
+        digest = hashlib.sha256(task.encode("ascii")).hexdigest()
+        return self.directory / f"{digest}.json"
 
     def load(self, task: str) -> Checkpoint | None:
         path = self._path(task)
